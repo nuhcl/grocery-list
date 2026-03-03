@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Weekly Grocery List</title>
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Grocery List">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#3D6B4F">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #F7F4EF;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE7;
+    --border: #E2DDD5;
+    --text: #1A1714;
+    --text-soft: #7A7368;
+    --accent: #3D6B4F;
+    --accent-light: #EAF2EC;
+    --red: #C0392B;
+    --red-light: #FDECEA;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 100px;
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 20px 14px;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .header-top {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .app-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; }
+  .week-label { font-size: 12px; color: var(--text-soft); margin-top: 1px; }
+  .btn-export {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 22px; padding: 9px 18px;
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+  }
+  .btn-export:active { background: #2d5139; }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0; padding: 5px 13px; border-radius: 20px;
+    border: 1px solid var(--border); background: transparent;
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500;
+    color: var(--text-soft); cursor: pointer; transition: all .15s;
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab.has-items { color: var(--text); font-weight: 600; }
+  .tab.active.has-items { color: #fff; }
+
+  .content { padding: 16px 16px 0; }
+
+  .suggestions-panel {
+    background: var(--surface); border-radius: 16px;
+    border: 1px solid var(--border); margin-bottom: 12px; overflow: hidden;
+  }
+  .suggestions-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 16px; border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+  }
+  .suggestions-title { font-size: 13px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; letter-spacing: .06em; }
+  .suggestions-toggle { font-size: 12px; color: var(--accent); font-weight: 600; }
+  .suggestions-body { padding: 10px 16px 14px; }
+  .suggestion-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .suggestion-tag {
+    background: var(--accent-light); color: var(--accent);
+    border: 1px solid #c5deca; border-radius: 20px;
+    padding: 5px 12px; font-size: 13px; font-weight: 500;
+    cursor: pointer; user-select: none;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .suggestion-tag:active { background: var(--accent); color: #fff; }
+  .suggestion-tag .s-note { font-size: 11px; font-weight: 400; opacity: .7; }
+  .manage-link {
+    text-align: center; padding: 6px 0 13px;
+    font-size: 13px; color: var(--accent); font-weight: 500; cursor: pointer;
+  }
+
+  .section-card {
+    background: var(--surface); border-radius: 16px;
+    border: 1px solid var(--border); margin-bottom: 12px; overflow: hidden;
+  }
+  .section-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 16px 11px; border-bottom: 1px solid var(--border);
+  }
+  .section-title { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 500; }
+  .section-count { font-size: 12px; color: var(--text-soft); background: var(--surface2); border-radius: 10px; padding: 2px 8px; }
+
+  .checklist { padding: 4px 0; }
+  .check-item {
+    display: flex; align-items: center; padding: 9px 16px; gap: 11px;
+    cursor: pointer; user-select: none;
+  }
+  .check-item:active { background: var(--surface2); }
+  .check-item.checked .item-name { text-decoration: line-through; color: var(--text-soft); }
+  .check-item.checked .item-badge { opacity: .4; }
+  .checkbox {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--border); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; transition: all .15s;
+  }
+  .check-item.checked .checkbox { background: var(--accent); border-color: var(--accent); }
+  .checkbox svg { display: none; }
+  .check-item.checked .checkbox svg { display: block; }
+  .item-body { flex: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .item-name { font-size: 15px; font-weight: 400; line-height: 1.35; transition: color .15s; }
+  .item-badge { border-radius: 20px; padding: 2px 9px; font-size: 11px; font-weight: 600; white-space: nowrap; flex-shrink: 0; transition: opacity .15s; }
+  .item-delete { background: none; border: none; color: var(--border); font-size: 20px; cursor: pointer; padding: 2px 4px; line-height: 1; flex-shrink: 0; }
+  .item-delete:active { color: var(--red); }
+
+  .input-hint { font-size: 11px; color: var(--text-soft); padding: 0 16px 6px; margin-top: -2px; }
+  .add-item-row { display: flex; gap: 8px; padding: 6px 12px 12px; border-top: 1px solid var(--border); }
+  .add-item-input {
+    flex: 1; border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 14px;
+    background: var(--surface2); color: var(--text); outline: none;
+  }
+  .add-item-input:focus { border-color: var(--accent); }
+  .add-item-input::placeholder { color: var(--text-soft); }
+  .btn-add-item {
+    background: var(--accent); color: #fff; border: none; border-radius: 10px;
+    padding: 9px 15px; font-size: 20px; line-height: 1; cursor: pointer; flex-shrink: 0;
+  }
+  .btn-add-item:active { background: #2d5139; }
+
+  .add-section-card {
+    background: var(--surface); border-radius: 16px;
+    border: 2px dashed var(--border); padding: 16px;
+    margin-bottom: 12px; text-align: center;
+  }
+  .btn-add-section {
+    background: none; border: none; color: var(--accent);
+    font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; gap: 6px; margin: 0 auto;
+  }
+  .new-section-form { display: flex; gap: 8px; }
+  .new-section-input {
+    flex: 1; border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 14px;
+    background: var(--surface2); color: var(--text); outline: none;
+  }
+  .new-section-input:focus { border-color: var(--accent); }
+  .btn-section-confirm {
+    background: var(--accent); color: #fff; border: none; border-radius: 10px;
+    padding: 9px 14px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+
+  .empty-section { padding: 12px 16px; font-size: 14px; color: var(--text-soft); font-style: italic; }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,.45); z-index: 200;
+    align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 24px 24px 0 0;
+    width: 100%; max-height: 88vh; overflow-y: auto;
+    padding: 20px 20px 44px; animation: slideUp .25s ease;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-title { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  .modal-subtitle { font-size: 13px; color: var(--text-soft); margin-bottom: 20px; line-height: 1.5; }
+
+  .modal-store-section { margin-bottom: 20px; }
+  .modal-store-label { font-size: 12px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 8px; }
+  .usual-items-list { display: flex; flex-direction: column; gap: 6px; }
+  .usual-item-row { display: flex; align-items: center; gap: 8px; background: var(--surface2); border-radius: 10px; padding: 8px 12px; }
+  .usual-item-name { flex: 1; font-size: 14px; }
+  .usual-item-badge { border-radius: 20px; padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .usual-item-delete { background: none; border: none; color: var(--text-soft); font-size: 18px; cursor: pointer; padding: 2px 4px; }
+  .usual-item-delete:active { color: var(--red); }
+
+  .modal-add-row { display: flex; gap: 8px; margin-top: 10px; }
+  .modal-add-input {
+    flex: 1; border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 14px;
+    background: var(--surface); color: var(--text); outline: none;
+  }
+  .modal-add-input:focus { border-color: var(--accent); }
+  .modal-store-select {
+    border: 1px solid var(--border); border-radius: 10px; padding: 9px 10px;
+    font-family: 'DM Sans', sans-serif; font-size: 13px;
+    background: var(--surface); color: var(--text); outline: none;
+  }
+  .btn-modal-add { background: var(--accent); color: #fff; border: none; border-radius: 10px; padding: 9px 16px; font-size: 16px; font-weight: 600; cursor: pointer; }
+  .btn-modal-close { width: 100%; background: var(--surface2); border: none; border-radius: 14px; padding: 14px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer; margin-top: 24px; }
+
+  .export-preview {
+    background: var(--surface2); border-radius: 12px; padding: 16px;
+    font-size: 13px; line-height: 1.75; white-space: pre-wrap;
+    font-family: 'DM Sans', sans-serif; color: var(--text);
+    max-height: 260px; overflow-y: auto; margin-bottom: 16px;
+    border: 1px solid var(--border);
+  }
+  .export-actions { display: flex; flex-direction: column; gap: 10px; }
+  .btn-copy { background: var(--accent); color: #fff; border: none; border-radius: 14px; padding: 15px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-open-notes { background: #1C1C1E; color: #fff; border: none; border-radius: 14px; padding: 15px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-reset { background: var(--red-light); color: var(--red); border: none; border-radius: 14px; padding: 13px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+  .toast {
+    display: none; position: fixed; bottom: 110px; left: 50%;
+    transform: translateX(-50%); background: var(--text); color: #fff;
+    padding: 10px 22px; border-radius: 22px; font-size: 14px; font-weight: 500;
+    z-index: 999; animation: fadeInOut 2.2s ease forwards; white-space: nowrap;
+  }
+  @keyframes fadeInOut {
+    0%   { opacity: 0; transform: translateX(-50%) translateY(10px); }
+    12%  { opacity: 1; transform: translateX(-50%) translateY(0); }
+    75%  { opacity: 1; }
+    100% { opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="app-title">🛒 Weekly List</div>
+      <div class="week-label" id="weekLabel"></div>
+    </div>
+    <button class="btn-export" onclick="openExportModal()">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13"/></svg>
+      Send to Notes
+    </button>
+  </div>
+  <div class="tabs" id="tabBar"></div>
+</div>
+
+<div class="content" id="mainContent"></div>
+<div class="toast" id="toast"></div>
+
+<!-- Manage Usual Items Modal -->
+<div class="modal-overlay" id="manageModal" onclick="handleOverlayClick(event,'manageModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Usual Items</div>
+    <div class="modal-subtitle">Items added here are automatically tagged as restock and suggested every week.</div>
+    <div id="usualItemsEditor"></div>
+    <div style="margin-top:18px">
+      <div class="modal-store-label">Add a usual item</div>
+      <div class="modal-add-row">
+        <select class="modal-store-select" id="newUsualStore"></select>
+        <input class="modal-add-input" id="newUsualItemInput" placeholder="e.g. Unsweetened soy milk"
+          onkeydown="if(event.key==='Enter')addUsualItem()">
+        <button class="btn-modal-add" onclick="addUsualItem()">+</button>
+      </div>
+    </div>
+    <button class="btn-modal-close" onclick="closeModal('manageModal')">Done</button>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal-overlay" id="exportModal" onclick="handleOverlayClick(event,'exportModal')">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Ready for Notes</div>
+    <div class="modal-subtitle">Copy your list, then tap "Copy + Open Notes" to paste it directly.</div>
+    <div class="export-preview" id="exportPreview"></div>
+    <div class="export-actions">
+      <button class="btn-copy" onclick="copyToClipboard()">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        Copy to Clipboard
+      </button>
+      <a class="btn-open-notes" href="mobilenotes://" onclick="copyToClipboard()">
+        📝 Copy + Open Notes
+      </a>
+      <button class="btn-reset" onclick="confirmReset()">Start Fresh (New Week)</button>
+    </div>
+    <button class="btn-modal-close" onclick="closeModal('exportModal')">Close</button>
+  </div>
+</div>
+
+<script>
+// ─── BADGE COLORS ─────────────────────────────────────────────────────────────
+
+const RESTOCK_STYLE = 'background:#EAF2EC;color:#3D6B4F;border:1px solid #c5deca;';
+const PALETTE = [
+  'background:#FFF4E6;color:#B45309;border:1px solid #fcd9aa;',
+  'background:#EEF2FF;color:#4338CA;border:1px solid #c7d2fe;',
+  'background:#FEF2F2;color:#B91C1C;border:1px solid #fecaca;',
+  'background:#F0F9FF;color:#0369A1;border:1px solid #bae6fd;',
+  'background:#FDF4FF;color:#7E22CE;border:1px solid #e9d5ff;',
+  'background:#FFF7ED;color:#C2410C;border:1px solid #fed7aa;',
+  'background:#ECFDF5;color:#065F46;border:1px solid #a7f3d0;',
+  'background:#FEF9C3;color:#854D0E;border:1px solid #fef08a;',
+];
+
+function badgeStyle(note) {
+  if (!note) return '';
+  if (note.trim().toLowerCase() === 'restock') return RESTOCK_STYLE;
+  let hash = 0;
+  for (let i = 0; i < note.length; i++) hash = (hash * 31 + note.charCodeAt(i)) >>> 0;
+  return PALETTE[hash % PALETTE.length];
+}
+
+// ─── PARSE INLINE NOTE ────────────────────────────────────────────────────────
+// "1 bunch green onions - tofu" → { name: "1 bunch green onions", note: "tofu" }
+
+function parseItem(raw) {
+  const idx = raw.lastIndexOf(' - ');
+  if (idx > 0) return { name: raw.slice(0, idx).trim(), note: raw.slice(idx + 3).trim() };
+  return { name: raw.trim(), note: '' };
+}
+
+function formatForExport(name, note) {
+  return note ? `${name} - ${note}` : name;
+}
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+
+const STORES = ['HMart', "TJ's", 'Safeway', 'Target', 'Sprouts', 'WF', 'Meals'];
+
+function defaultState() {
+  return {
+    sections: STORES.map(s => ({ id: s, title: s, items: [] })),
+    customSections: [],
+    usualItems: {
+      'HMart':   ['Gochujang', 'Sesame oil', 'Tofu', 'Kimchi', 'Miso paste - restock', 'Soy sauce - restock'],
+      "TJ's":    ['Everything bagel seasoning', 'Cauliflower gnocchi', 'Mandarin oranges', 'Greek yogurt - restock'],
+      'Safeway': ['Eggs - restock', 'Butter - restock', 'Olive oil - restock', 'Chicken thighs', 'Sparkling water - restock'],
+      'Target':  ['Paper towels - restock', 'Dish soap - restock', 'Ziplock bags'],
+      'Sprouts': ['Almond butter - restock', 'Oat milk - restock', 'Mixed greens', 'Lemon', 'Avocado'],
+      'WF':      ['Kombucha', 'Sourdough bread', 'Fancy cheese'],
+      'Meals':   []
+    }
+  };
+}
+
+function loadState() {
+  try { const r = localStorage.getItem('groceryApp_v2'); if (r) return JSON.parse(r); } catch(e) {}
+  return defaultState();
+}
+function saveState() {
+  try { localStorage.setItem('groceryApp_v2', JSON.stringify(state)); } catch(e) {}
+}
+
+let state = loadState();
+let activeTab = state.sections[0]?.id || STORES[0];
+let suggestionsOpen = true;
+let addSectionFormOpen = false;
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+
+function allSections() { return [...state.sections, ...state.customSections]; }
+function findSection(id) { return allSections().find(s => s.id === id); }
+function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function getUpcomingFriday() {
+  const now = new Date();
+  const day = now.getDay(); // 0=Sun, 5=Fri
+  const daysUntilFriday = day <= 5 ? 5 - day : 6; // if today is Fri (5), diff=0
+  const friday = new Date(now);
+  friday.setDate(now.getDate() + daysUntilFriday);
+  const mm = String(friday.getMonth() + 1).padStart(2, '0');
+  const dd = String(friday.getDate()).padStart(2, '0');
+  const yyyy = friday.getFullYear();
+  return `${mm}/${dd}/${yyyy}`;
+}
+
+
+function getWeekLabel() {
+  const now = new Date();
+  const day = now.getDay();
+  const diff = now.getDate() - day + (day === 0 ? -6 : 1);
+  const mon = new Date(new Date().setDate(diff));
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const fmt = d => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return `Week of ${fmt(mon)} – ${fmt(sun)}`;
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+
+function render() {
+  document.getElementById('weekLabel').textContent = getWeekLabel();
+  renderTabs();
+  renderContent();
+  saveState();
+}
+
+function renderTabs() {
+  const bar = document.getElementById('tabBar');
+  bar.innerHTML = allSections().map(s => {
+    const active = s.id === activeTab;
+    const has = s.items.length > 0;
+    return `<button class="tab ${active?'active':''} ${has&&!active?'has-items':''}" data-tab-id="${escHtml(s.id)}">${escHtml(s.title)}${has?` <span style="opacity:.65">${s.items.length}</span>`:''}</button>`;
+  }).join('');
+  bar.onclick = e => {
+    const btn = e.target.closest('[data-tab-id]');
+    if (btn) switchTab(btn.dataset.tabId);
+  };
+}
+
+function renderContent() {
+  const section = findSection(activeTab);
+  if (!section) return;
+
+  const usual = state.usualItems[section.title] || [];
+  const currentNames = section.items.map(i => i.name.toLowerCase());
+  const available = usual.filter(u => !currentNames.includes(parseItem(u).name.toLowerCase()));
+
+  // Suggestions block — use data attributes, no inline onclick with dynamic strings
+  let sugHTML = '';
+  if (usual.length > 0) {
+    sugHTML = `
+      <div class="suggestions-panel">
+        <div class="suggestions-header" id="suggestionsHeader">
+          <span class="suggestions-title">✦ Usual Items</span>
+          <span class="suggestions-toggle">${suggestionsOpen ? 'Hide' : 'Show'}</span>
+        </div>
+        ${suggestionsOpen ? `
+          <div class="suggestions-body">
+            ${available.length === 0
+              ? `<div style="font-size:13px;color:var(--text-soft);font-style:italic">All usual items already added!</div>`
+              : `<div class="suggestion-tags" id="suggestionTags">${available.map((u, i) => {
+                  const {name, note} = parseItem(u);
+                  return `<div class="suggestion-tag" data-raw="${escHtml(u)}" data-sid="${escHtml(section.id)}">
+                    + ${escHtml(name)}${note ? `<span class="s-note">${escHtml(note)}</span>` : ''}
+                  </div>`;
+                }).join('')}</div>`
+            }
+          </div>
+          <div class="manage-link" id="manageLink">Manage usual items →</div>
+        ` : ''}
+      </div>`;
+  } else {
+    sugHTML = `<div class="manage-link" id="manageLink">+ Add usual items for ${escHtml(section.title)}</div>`;
+  }
+
+  // Items list — data attributes on each row
+  const isMeals = section.title === 'Meals';
+  const placeholder = isMeals ? 'e.g. Chickpea Stew + sweet potatoes' : 'e.g. 1 bunch green onions - tofu';
+
+  const itemsHTML = section.items.length === 0
+    ? `<div class="empty-section">No items yet — add below or tap a suggestion</div>`
+    : section.items.map((item, idx) => {
+        const style = badgeStyle(item.note);
+        return `
+          <div class="check-item ${item.checked?'checked':''}" data-toggle-idx="${idx}">
+            <div class="checkbox">
+              <svg width="12" height="12" fill="none" stroke="white" stroke-width="3" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div class="item-body">
+              <span class="item-name">${escHtml(item.name)}</span>
+              ${item.note ? `<span class="item-badge" style="${style}">${escHtml(item.note)}</span>` : ''}
+            </div>
+            <button class="item-delete" data-delete-idx="${idx}">×</button>
+          </div>`;
+      }).join('');
+
+  const main = document.getElementById('mainContent');
+  main.innerHTML = `
+    ${sugHTML}
+    <div class="section-card">
+      <div class="section-header">
+        <span class="section-title">${escHtml(section.title)}</span>
+        <span class="section-count">${section.items.length} item${section.items.length!==1?'s':''}</span>
+      </div>
+      <div class="checklist" id="checklist">${itemsHTML}</div>
+      <div class="input-hint">Tip: type "item - note" &nbsp;·&nbsp; e.g. <em>oat milk - restock</em> &nbsp;or&nbsp; <em>green onions - tofu</em></div>
+      <div class="add-item-row">
+        <input class="add-item-input" id="newItemInput" placeholder="${placeholder}">
+        <button class="btn-add-item" id="btnAddItem">+</button>
+      </div>
+    </div>
+    <div class="add-section-card">
+      ${addSectionFormOpen ? `
+        <div class="new-section-form">
+          <input class="new-section-input" id="newSectionInput" placeholder="Recipe or section name…">
+          <button class="btn-section-confirm" id="btnSectionConfirm">Add</button>
+        </div>` : `
+        <button class="btn-add-section" id="btnAddSection">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add Recipe / Custom Section
+        </button>`}
+    </div>`;
+
+  // ── Bind all events via delegation (safe for any store/section name) ──
+
+  document.getElementById('suggestionsHeader')?.addEventListener('click', toggleSuggestions);
+  document.getElementById('manageLink')?.addEventListener('click', openManageModal);
+
+  document.getElementById('suggestionTags')?.addEventListener('click', e => {
+    const tag = e.target.closest('[data-raw]');
+    if (tag) addSuggestion(tag.dataset.sid, tag.dataset.raw);
+  });
+
+  document.getElementById('checklist')?.addEventListener('click', e => {
+    const delBtn = e.target.closest('[data-delete-idx]');
+    if (delBtn) { e.stopPropagation(); deleteItem(section.id, parseInt(delBtn.dataset.deleteIdx, 10)); return; }
+    const row = e.target.closest('[data-toggle-idx]');
+    if (row) toggleItem(section.id, parseInt(row.dataset.toggleIdx, 10));
+  });
+
+  const newItemInput = document.getElementById('newItemInput');
+  document.getElementById('btnAddItem')?.addEventListener('click', () => addItem(section.id));
+  newItemInput?.addEventListener('keydown', e => { if (e.key === 'Enter') addItem(section.id); });
+
+  document.getElementById('btnAddSection')?.addEventListener('click', openAddSection);
+  document.getElementById('btnSectionConfirm')?.addEventListener('click', confirmNewSection);
+  document.getElementById('newSectionInput')?.addEventListener('keydown', e => { if (e.key === 'Enter') confirmNewSection(); });
+}
+
+// ─── ACTIONS ──────────────────────────────────────────────────────────────────
+
+function switchTab(id) { activeTab = id; addSectionFormOpen = false; render(); window.scrollTo({top:0}); }
+
+function toggleItem(sid, idx) {
+  const s = findSection(sid);
+  if (s) s.items[idx].checked = !s.items[idx].checked;
+  render();
+}
+
+function deleteItem(sid, idx) {
+  const s = findSection(sid);
+  if (s) s.items.splice(idx, 1);
+  render();
+}
+
+function addItem(sid) {
+  const input = document.getElementById('newItemInput');
+  const raw = input.value.trim();
+  if (!raw) return;
+  const { name, note } = parseItem(raw);
+  const s = findSection(sid);
+  if (s) s.items.push({ name, note, checked: false });
+  input.value = '';
+  render();
+  document.getElementById('newItemInput')?.focus();
+}
+
+function addSuggestion(sid, raw) {
+  const { name, note } = parseItem(raw);
+  const s = findSection(sid);
+  if (s && !s.items.find(i => i.name.toLowerCase() === name.toLowerCase())) {
+    s.items.push({ name, note, checked: false });
+  }
+  render();
+}
+
+function toggleSuggestions() { suggestionsOpen = !suggestionsOpen; render(); }
+
+function openAddSection() { addSectionFormOpen = true; render(); setTimeout(() => document.getElementById('newSectionInput')?.focus(), 50); }
+
+function confirmNewSection() {
+  const input = document.getElementById('newSectionInput');
+  const name = input?.value.trim();
+  if (!name) return;
+  const id = 'custom_' + Date.now();
+  state.customSections.push({ id, title: name, items: [] });
+  addSectionFormOpen = false;
+  activeTab = id;
+  render();
+}
+
+// ─── MANAGE USUAL ITEMS ───────────────────────────────────────────────────────
+
+function openManageModal() {
+  const sel = document.getElementById('newUsualStore');
+  sel.innerHTML = STORES.filter(s => s !== 'Meals').map(s => `<option value="${s}">${s}</option>`).join('');
+  renderUsualEditor();
+  document.getElementById('manageModal').classList.add('open');
+}
+
+function renderUsualEditor() {
+  document.getElementById('usualItemsEditor').innerHTML = STORES.filter(s => s !== 'Meals').map(store => {
+    const items = state.usualItems[store] || [];
+    return `
+      <div class="modal-store-section">
+        <div class="modal-store-label">${escHtml(store)}</div>
+        <div class="usual-items-list">
+          ${items.length === 0 ? `<div style="font-size:13px;color:var(--text-soft);font-style:italic;padding:4px 0">None yet</div>` : ''}
+          ${items.map((raw, idx) => {
+            const { name, note } = parseItem(raw);
+            const style = badgeStyle(note);
+            return `
+              <div class="usual-item-row">
+                <span class="usual-item-name">${escHtml(name)}</span>
+                ${note ? `<span class="usual-item-badge" style="${style}">${escHtml(note)}</span>` : ''}
+                <button class="usual-item-delete" data-store="${escHtml(store)}" data-idx="${idx}">×</button>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>`;
+  }).join('');
+
+  // Event delegation — avoids any apostrophe/quote issues in onclick attributes
+  document.getElementById('usualItemsEditor').addEventListener('click', function(e) {
+    const btn = e.target.closest('.usual-item-delete');
+    if (!btn) return;
+    const store = btn.dataset.store;
+    const idx = parseInt(btn.dataset.idx, 10);
+    deleteUsualItem(store, idx);
+  });
+}
+
+function addUsualItem() {
+  const store = document.getElementById('newUsualStore').value;
+  const input = document.getElementById('newUsualItemInput');
+  const raw = input.value.trim();
+  if (!raw || !store) return;
+  // Strip any trailing " - restock" the user may have typed, then re-add it consistently
+  const name = raw.replace(/\s*-\s*restock\s*$/i, '').trim();
+  const entry = `${name} - restock`;
+  if (!state.usualItems[store]) state.usualItems[store] = [];
+  if (!state.usualItems[store].includes(entry)) state.usualItems[store].push(entry);
+  input.value = '';
+  renderUsualEditor();
+  saveState();
+}
+
+function deleteUsualItem(store, idx) {
+  state.usualItems[store].splice(idx, 1);
+  renderUsualEditor();
+  saveState();
+}
+
+// ─── EXPORT ───────────────────────────────────────────────────────────────────
+
+function buildExportText() {
+  const lines = [`Grocery List: ${getUpcomingFriday()}`, ''];
+  for (const s of allSections()) {
+    if (s.items.length === 0) continue;
+    lines.push(s.title);
+    s.items.forEach(i => lines.push(`☐ ${formatForExport(i.name, i.note)}`));
+    lines.push('');
+  }
+  return lines.join('\n').trim() + '\n\n#Grocery';
+}
+
+function openExportModal() {
+  document.getElementById('exportPreview').textContent = buildExportText() || '(No items added yet)';
+  document.getElementById('exportModal').classList.add('open');
+}
+
+function copyToClipboard() {
+  const text = buildExportText();
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => showToast('✓ Copied to clipboard'));
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    showToast('✓ Copied to clipboard');
+  }
+}
+
+function confirmReset() {
+  if (confirm('Start a fresh list for next week? All items will be cleared.')) {
+    state.sections = STORES.map(s => ({ id: s, title: s, items: [] }));
+    state.customSections = [];
+    activeTab = STORES[0];
+    saveState();
+    closeModal('exportModal');
+    render();
+  }
+}
+
+// ─── MODALS & UTILS ───────────────────────────────────────────────────────────
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2300);
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); render(); }
+function handleOverlayClick(e, id) { if (e.target === document.getElementById(id)) closeModal(id); }
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+render();
+
+// ─── SERVICE WORKER ───────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(e => console.log('SW error:', e));
+}
+</script>
+</body>
+</html>

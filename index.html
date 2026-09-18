@@ -131,6 +131,12 @@
   .item-badge { border-radius: 20px; padding: 2px 9px; font-size: 11px; font-weight: 600; white-space: nowrap; flex-shrink: 0; transition: opacity .15s; }
   .item-delete { background: none; border: none; color: var(--border); font-size: 20px; cursor: pointer; padding: 2px 4px; line-height: 1; flex-shrink: 0; }
   .item-delete:active { color: var(--red); }
+  .qty-stepper { display: flex; align-items: center; flex-shrink: 0; }
+  .qty-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text); width: 26px; height: 26px; font-size: 16px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+  .qty-btn:first-child { border-radius: 8px 0 0 8px; }
+  .qty-btn:last-child { border-radius: 0 8px 8px 0; }
+  .qty-btn:active { background: var(--border); }
+  .qty-val { font-size: 13px; font-weight: 600; min-width: 28px; text-align: center; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); height: 26px; display: flex; align-items: center; justify-content: center; background: var(--surface); color: var(--text); }
 
   .input-hint { font-size: 11px; color: var(--text-soft); padding: 0 16px 6px; margin-top: -2px; }
   .add-item-row { display: flex; gap: 8px; padding: 6px 12px 12px; border-top: 1px solid var(--border); }
@@ -221,7 +227,13 @@
   .export-actions { display: flex; flex-direction: column; gap: 10px; }
   .btn-copy { background: var(--accent); color: #fff; border: none; border-radius: 14px; padding: 15px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
   .btn-open-notes { background: #1C1C1E; color: #fff; border: none; border-radius: 14px; padding: 15px; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .notes-steps { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+  .notes-step { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text); line-height: 1.4; }
+  .step-num { background: var(--accent); color: #fff; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+
   .btn-reset { background: var(--red-light); color: var(--red); border: none; border-radius: 14px; padding: 13px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-reset-defaults { width: 100%; background: none; border: none; color: var(--text-soft); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; padding: 12px; margin-top: 4px; text-align: center; }
+  .btn-reset-defaults:active { color: var(--red); }
 
   .toast {
     display: none; position: fixed; bottom: 110px; left: 50%;
@@ -273,6 +285,7 @@
       </div>
     </div>
     <button class="btn-modal-close" onclick="closeModal('manageModal')">Done</button>
+    <button class="btn-reset-defaults" onclick="resetToDefaults()">↺ Reset to default items</button>
   </div>
 </div>
 
@@ -281,16 +294,21 @@
   <div class="modal">
     <div class="modal-handle"></div>
     <div class="modal-title">Ready for Notes</div>
-    <div class="modal-subtitle">Copy your list, then tap "Copy + Open Notes" to paste it directly.</div>
+    <div class="modal-subtitle">Tap the button below, then in Notes: paste → select all → tap the checklist icon.</div>
     <div class="export-preview" id="exportPreview"></div>
+    <div class="notes-steps">
+      <div class="notes-step"><span class="step-num">1</span>Tap <strong>Copy + Open Notes</strong> below</div>
+      <div class="notes-step"><span class="step-num">2</span>In Notes, create a new note and <strong>Paste</strong></div>
+      <div class="notes-step"><span class="step-num">3</span><strong>Select All</strong> → tap the <strong>checklist icon</strong> (Aa toolbar)</div>
+    </div>
     <div class="export-actions">
-      <button class="btn-copy" onclick="copyToClipboard()">
-        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-        Copy to Clipboard
-      </button>
       <a class="btn-open-notes" href="mobilenotes://" onclick="copyToClipboard()">
         📝 Copy + Open Notes
       </a>
+      <button class="btn-copy" onclick="copyToClipboard()">
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        Copy Only
+      </button>
       <button class="btn-reset" onclick="confirmReset()">Start Fresh (New Week)</button>
     </div>
     <button class="btn-modal-close" onclick="closeModal('exportModal')">Close</button>
@@ -329,26 +347,27 @@ function parseItem(raw) {
   return { name: raw.trim(), note: '' };
 }
 
-function formatForExport(name, note) {
-  return note ? `${name} - ${note}` : name;
+function formatForExport(name, note, qty) {
+  const qtyPrefix = (qty && qty > 1) ? `${qty}x ` : '';
+  return note ? `${qtyPrefix}${name} - ${note}` : `${qtyPrefix}${name}`;
 }
 
 // ─── STATE ────────────────────────────────────────────────────────────────────
 
-const STORES = ['HMart', "TJ's", 'Safeway', 'Target', 'Sprouts', 'WF', 'Meals'];
+const STORES = ['HMart', "TJ's", 'Sprouts', 'Target', 'Specialty', 'WF', 'Meals'];
 
 function defaultState() {
   return {
     sections: STORES.map(s => ({ id: s, title: s, items: [] })),
     customSections: [],
     usualItems: {
-      'HMart':   ['Gochujang', 'Sesame oil', 'Tofu', 'Kimchi', 'Miso paste - restock', 'Soy sauce - restock'],
-      "TJ's":    ['Everything bagel seasoning', 'Cauliflower gnocchi', 'Mandarin oranges', 'Greek yogurt - restock'],
-      'Safeway': ['Eggs - restock', 'Butter - restock', 'Olive oil - restock', 'Chicken thighs', 'Sparkling water - restock'],
-      'Target':  ['Paper towels - restock', 'Dish soap - restock', 'Ziplock bags'],
-      'Sprouts': ['Almond butter - restock', 'Oat milk - restock', 'Mixed greens', 'Lemon', 'Avocado'],
-      'WF':      ['Kombucha', 'Sourdough bread', 'Fancy cheese'],
-      'Meals':   []
+      'HMart':     ['Small banana - restock', 'Fuji apple - restock', 'Tofu - restock', 'Lao Gan Ma Chili Crisp'],
+      "TJ's":      ['Lowfat kefir - restock', 'Kerry gold unsalted butter - restock', 'Dried mango - restock', 'Unsweetened soy milk - restock'],
+      'Sprouts':   ['Chameleon cold brew - restock', 'Coconut almond granola - restock'],
+      'Target':    ['Fage 0% fat yogurt - restock', 'Orbit gum - restock', 'Jerky stick'],
+      'Specialty': ['Seeded levain - Backhaus', 'Tiramisu - Eataly', 'Salt & Straw pint'],
+      'WF': ['California EVOO', 'Chocolate', "Mary's seeded crackers"],
+      'Meals':     []
     }
   };
 }
@@ -461,6 +480,7 @@ function renderContent() {
     ? `<div class="empty-section">No items yet — add below or tap a suggestion</div>`
     : section.items.map((item, idx) => {
         const style = badgeStyle(item.note);
+        const qty = item.qty || 1;
         return `
           <div class="check-item ${item.checked?'checked':''}" data-toggle-idx="${idx}">
             <div class="checkbox">
@@ -469,6 +489,11 @@ function renderContent() {
             <div class="item-body">
               <span class="item-name">${escHtml(item.name)}</span>
               ${item.note ? `<span class="item-badge" style="${style}">${escHtml(item.note)}</span>` : ''}
+            </div>
+            <div class="qty-stepper">
+              <button class="qty-btn" data-qty-dec="${idx}">−</button>
+              <span class="qty-val">${qty}</span>
+              <button class="qty-btn" data-qty-inc="${idx}">+</button>
             </div>
             <button class="item-delete" data-delete-idx="${idx}">×</button>
           </div>`;
@@ -512,8 +537,14 @@ function renderContent() {
   });
 
   document.getElementById('checklist')?.addEventListener('click', e => {
+    // Stop qty stepper area from toggling the checklist item
+    if (e.target.closest('.qty-stepper')) { e.stopPropagation(); }
     const delBtn = e.target.closest('[data-delete-idx]');
-    if (delBtn) { e.stopPropagation(); deleteItem(section.id, parseInt(delBtn.dataset.deleteIdx, 10)); return; }
+    if (delBtn) { deleteItem(section.id, parseInt(delBtn.dataset.deleteIdx, 10)); return; }
+    const decBtn = e.target.closest('[data-qty-dec]');
+    if (decBtn) { changeQty(section.id, parseInt(decBtn.dataset.qtyDec, 10), -1); return; }
+    const incBtn = e.target.closest('[data-qty-inc]');
+    if (incBtn) { changeQty(section.id, parseInt(incBtn.dataset.qtyInc, 10), 1); return; }
     const row = e.target.closest('[data-toggle-idx]');
     if (row) toggleItem(section.id, parseInt(row.dataset.toggleIdx, 10));
   });
@@ -543,13 +574,21 @@ function deleteItem(sid, idx) {
   render();
 }
 
+function changeQty(sid, idx, delta) {
+  const s = findSection(sid);
+  if (!s) return;
+  const item = s.items[idx];
+  item.qty = Math.max(1, (item.qty || 1) + delta);
+  render();
+}
+
 function addItem(sid) {
   const input = document.getElementById('newItemInput');
   const raw = input.value.trim();
   if (!raw) return;
   const { name, note } = parseItem(raw);
   const s = findSection(sid);
-  if (s) s.items.push({ name, note, checked: false });
+  if (s) s.items.push({ name, note, qty: 1, checked: false });
   input.value = '';
   render();
   document.getElementById('newItemInput')?.focus();
@@ -559,7 +598,7 @@ function addSuggestion(sid, raw) {
   const { name, note } = parseItem(raw);
   const s = findSection(sid);
   if (s && !s.items.find(i => i.name.toLowerCase() === name.toLowerCase())) {
-    s.items.push({ name, note, checked: false });
+    s.items.push({ name, note, qty: 1, checked: false });
   }
   render();
 }
@@ -610,8 +649,11 @@ function renderUsualEditor() {
       </div>`;
   }).join('');
 
-  // Event delegation — avoids any apostrophe/quote issues in onclick attributes
-  document.getElementById('usualItemsEditor').addEventListener('click', function(e) {
+  // Replace element with a fresh clone to clear any previously attached listeners
+  const editor = document.getElementById('usualItemsEditor');
+  const fresh = editor.cloneNode(true);
+  editor.parentNode.replaceChild(fresh, editor);
+  fresh.addEventListener('click', function(e) {
     const btn = e.target.closest('.usual-item-delete');
     if (!btn) return;
     const store = btn.dataset.store;
@@ -648,7 +690,7 @@ function buildExportText() {
   for (const s of allSections()) {
     if (s.items.length === 0) continue;
     lines.push(s.title);
-    s.items.forEach(i => lines.push(`☐ ${formatForExport(i.name, i.note)}`));
+    s.items.forEach(i => lines.push(formatForExport(i.name, i.note, i.qty)));
     lines.push('');
   }
   return lines.join('\n').trim() + '\n\n#Grocery';
@@ -688,6 +730,14 @@ function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg; t.style.display = 'block';
   setTimeout(() => t.style.display = 'none', 2300);
+}
+function resetToDefaults() {
+  if (confirm('Reset usual items to defaults? This will replace your current usual items list.')) {
+    const d = defaultState();
+    state.usualItems = d.usualItems;
+    saveState();
+    renderUsualEditor();
+  }
 }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); render(); }
 function handleOverlayClick(e, id) { if (e.target === document.getElementById(id)) closeModal(id); }
